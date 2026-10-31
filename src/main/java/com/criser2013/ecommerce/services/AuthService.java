@@ -27,15 +27,18 @@ public class AuthService {
     private final AddressRepository addressRepository;
     private final ZipcodeRepository zipcodeRepository;
     private final RoleRepository roleRepository;
+    private final BCryptPasswordEncoder encoder;
 
     public AuthService(UserRepository userRepository, AddressRepository addressRepository,
             ZipcodeRepository zipcodeRepository, SecurityQuestionRepository questionRepository,
-            SecurityQuestionRepository securityQuestionRepository, RoleRepository roleRepository) {
+            SecurityQuestionRepository securityQuestionRepository, RoleRepository roleRepository,
+            BCryptPasswordEncoder encoder) {
         this.userRepository = userRepository;
         this.addressRepository = addressRepository;
         this.zipcodeRepository = zipcodeRepository;
         this.roleRepository = roleRepository;
         this.securityQuestionRepository = securityQuestionRepository;
+        this.encoder = encoder;
     }
 
     /**
@@ -45,7 +48,6 @@ public class AuthService {
      * @return Registered user instance.
      */
     public User signUp(NewUserRequest newUser) {
-        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
         boolean isEmailRegistered = userRepository.findByEmail(newUser.email) != null;
 
         if (isEmailRegistered) {
@@ -54,7 +56,7 @@ public class AuthService {
 
         String encodedPassword = encoder.encode(newUser.password);
         String encodedSecurityAnswer = encoder.encode(newUser.securityAnswer);
-        Role roleInstance = roleRepository.findById(Long.valueOf(2)).get();
+        Role roleInstance = roleRepository.findById(2L).get();
         Optional<SecurityQuestion> questionInstance = securityQuestionRepository.findById(newUser.questionId);
 
         if (!questionInstance.isPresent()) {

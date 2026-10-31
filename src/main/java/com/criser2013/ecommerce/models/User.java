@@ -67,6 +67,6 @@ public class User {
         this.securityAnswer = securityAnswer;
         this.roleId = roleId;
         this.registrationDate = LocalDateTime.now();
-        this.status = Long.valueOf(1);
+        this.status = 1L;
     }
 }
