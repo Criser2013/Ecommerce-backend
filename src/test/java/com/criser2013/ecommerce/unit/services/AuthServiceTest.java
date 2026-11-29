@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,289 +59,247 @@ public class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
-    @Test
-    @DisplayName(" Test case 1 - Successfull response on 'signUp' method when Zipcode is not registered.")
-    public void testCase1() {
-        ZipcodeDto zipcodeDto = new ZipcodeDto();
-        zipcodeDto.zipcode = "1000000001";
-        zipcodeDto.city = "city";
-        zipcodeDto.country = "country";
-        zipcodeDto.district = "district";
-        zipcodeDto.state = "state";
+    private NewUserRequest createNewUserRequest() {
+        ZipcodeDto zipcode = new ZipcodeDto();
+        zipcode.zipcode = "1000000001";
+        zipcode.city = "city";
+        zipcode.country = "country";
+        zipcode.district = "district";
+        zipcode.state = "state";
 
-        AddressDto addressDto = new AddressDto();
-        addressDto.id = 1L;
-        addressDto.address = "Street 34 67-90";
-        addressDto.isDefault = true;
-        addressDto.zipcode = zipcodeDto;
+        AddressDto address = new AddressDto();
+        address.id = 1L;
+        address.address = "Street 34 67-90";
+        address.isDefault = true;
+        address.zipcode = zipcode;
 
-        NewUserRequest newUser = new NewUserRequest();
-        newUser.email = "correo@correo.com";
-        newUser.firstName = "name  ";
-        newUser.lastName = "lastname";
-        newUser.address = addressDto;
-        newUser.questionId = 1L;
-        newUser.phone = "3111111110";
-        newUser.dni = "123456";
-        newUser.password = "password";
-        newUser.securityAnswer = "a safe answer";
+        NewUserRequest user = new NewUserRequest();
+        user.email = "correo@correo.com";
+        user.firstName = "name";
+        user.lastName = "lastname";
+        user.address = address;
+        user.questionId = 1L;
+        user.phone = "3111111110";
+        user.dni = "123456";
+        user.password = "password";
+        user.securityAnswer = "a safe answer";
 
+        return user;
+    }
+
+    private Role createRole() {
         Role role = new Role();
         role.id = 2L;
         role.name = "user";
+        return role;
+    }
 
+    private SecurityQuestion createSecurityQuestion() {
         SecurityQuestion question = new SecurityQuestion();
         question.id = 1L;
         question.content = "What day is today?";
+        return question;
+    }
 
-        Zipcode zipcode = new Zipcode(zipcodeDto.zipcode, zipcodeDto.city, zipcodeDto.country, zipcodeDto.district,
-                zipcodeDto.state);
+    private Zipcode createZipcode(NewUserRequest request) {
+        ZipcodeDto dto = request.address.zipcode;
 
-        User userInstance = new User(role, question, newUser.firstName, newUser.lastName, newUser.email, newUser.phone,
-                newUser.dni, newUser.password, newUser.securityAnswer);
-        userInstance.id = 1L;
-        userInstance.status = 1L;
+        return new Zipcode(
+                dto.zipcode,
+                dto.city,
+                dto.country,
+                dto.district,
+                dto.state);
+    }
 
-        Address address = new Address(userInstance, zipcode, addressDto.address, true);
+    private User createUser(NewUserRequest request, Role role,
+            SecurityQuestion question) {
+        User user = new User(
+                role,
+                question,
+                request.firstName,
+                request.lastName,
+                request.email,
+                request.phone,
+                request.dni,
+                request.password,
+                request.securityAnswer);
 
-        // Mocks
-        // Get requests at repositories
-        given(userRepository.findByEmail(newUser.email)).willReturn(null);
-        given(roleRepository.findById(2L)).willReturn(Optional.of(role));
-        given(securityQuestionRepository.findById(newUser.questionId)).willReturn(Optional.of(question));
-        given(zipcodeRepository.existsById(zipcodeDto.zipcode)).willReturn(false);
+        user.id = 1L;
+        user.status = 1L;
 
-        // Save requests at repositories
-        given(zipcodeRepository.save(any(Zipcode.class))).willReturn(zipcode);
-        given(userRepository.save(any(User.class))).willReturn(userInstance);
-        given(addressRepository.save(any(Address.class))).willReturn(address);
+        return user;
+    }
 
-        // Mocking password encryption
-        given(passwordEncoder.encode(newUser.password)).willReturn("password");
-        given(passwordEncoder.encode(newUser.securityAnswer)).willReturn("a safe answer");
+    private void mockCommonDependencies(NewUserRequest request,
+            Role role,
+            SecurityQuestion question) {
 
-        // Method call
-        User response = authService.signUp(newUser);
+        given(userRepository.findByEmail(request.email))
+                .willReturn(null);
 
-        // Assertions
-        assertEquals(response.id, userInstance.id);
-        assertEquals(response.email, userInstance.email);
-        assertEquals(response.dni, userInstance.dni);
+        given(roleRepository.findById(role.id))
+                .willReturn(Optional.of(role));
 
-        // Verifying method behavior
-        verify(userRepository).findByEmail(newUser.email);
-        verify(passwordEncoder).encode(newUser.password);
-        verify(passwordEncoder).encode(newUser.securityAnswer);
-        verify(roleRepository).findById(2L);
-        verify(securityQuestionRepository).findById(newUser.questionId);
-        verify(zipcodeRepository).existsById(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository, never()).findByZipcode(newUser.address.zipcode.zipcode);
+        given(securityQuestionRepository.findById(request.questionId))
+                .willReturn(Optional.of(question));
+
+        given(passwordEncoder.encode(request.password))
+                .willReturn("password");
+
+        given(passwordEncoder.encode(request.securityAnswer))
+                .willReturn("a safe answer");
+    }
+
+    @Test
+    @DisplayName("Should register user when zipcode does not exist")
+    void shouldRegisterUserWhenZipcodeDoesNotExist() {
+
+        NewUserRequest request = createNewUserRequest();
+        Role role = createRole();
+        SecurityQuestion question = createSecurityQuestion();
+
+        Zipcode zipcode = createZipcode(request);
+        User user = createUser(request, role, question);
+
+        Address address = new Address(
+                user, zipcode, request.address.address, true);
+
+        mockCommonDependencies(request, role, question);
+
+        given(zipcodeRepository.existsById(zipcode.zipcode))
+                .willReturn(false);
+
+        given(zipcodeRepository.save(any(Zipcode.class)))
+                .willReturn(zipcode);
+
+        given(userRepository.save(any(User.class)))
+                .willReturn(user);
+
+        given(addressRepository.save(any(Address.class)))
+                .willReturn(address);
+
+        User response = authService.signUp(request);
+
+        assertEquals(user.id, response.id);
+        assertEquals(user.email, response.email);
+        assertEquals(user.dni, response.dni);
+
         verify(zipcodeRepository).save(any(Zipcode.class));
+        verify(zipcodeRepository, never()).findByZipcode(zipcode.zipcode);
         verify(userRepository).save(any(User.class));
         verify(addressRepository).save(any(Address.class));
     }
 
     @Test
-    @DisplayName(" Test case 2 - Successfull response on 'signUp' method when Zipcode is registered.")
-    public void testCase2() {
-        ZipcodeDto zipcodeDto = new ZipcodeDto();
-        zipcodeDto.zipcode = "1000000001";
-        zipcodeDto.city = "city";
-        zipcodeDto.country = "country";
-        zipcodeDto.district = "district";
-        zipcodeDto.state = "state";
+    @DisplayName("Should register user when zipcode already exists")
+    void shouldRegisterUserWhenZipcodeAlreadyExists() {
 
-        AddressDto addressDto = new AddressDto();
-        addressDto.id = 1L;
-        addressDto.address = "Street 34 67-90";
-        addressDto.isDefault = true;
-        addressDto.zipcode = zipcodeDto;
+        NewUserRequest request = createNewUserRequest();
+        Role role = createRole();
+        SecurityQuestion question = createSecurityQuestion();
 
-        NewUserRequest newUser = new NewUserRequest();
-        newUser.email = "correo@correo.com";
-        newUser.firstName = "name  ";
-        newUser.lastName = "lastname";
-        newUser.address = addressDto;
-        newUser.questionId = 1L;
-        newUser.phone = "3111111110";
-        newUser.dni = "123456";
-        newUser.password = "password";
-        newUser.securityAnswer = "a safe answer";
+        Zipcode zipcode = createZipcode(request);
+        User user = createUser(request, role, question);
 
-        Role role = new Role();
-        role.id = 2L;
-        role.name = "user";
+        Address address = new Address(
+                user, zipcode, request.address.address, true);
 
-        SecurityQuestion question = new SecurityQuestion();
-        question.id = 1L;
-        question.content = "What day is today?";
+        mockCommonDependencies(request, role, question);
 
-        Zipcode zipcode = new Zipcode(zipcodeDto.zipcode, zipcodeDto.city, zipcodeDto.country, zipcodeDto.district,
-                zipcodeDto.state);
+        given(zipcodeRepository.existsById(zipcode.zipcode))
+                .willReturn(true);
 
-        User userInstance = new User(role, question, newUser.firstName, newUser.lastName, newUser.email, newUser.phone,
-                newUser.dni, newUser.password, newUser.securityAnswer);
-        userInstance.id = 1L;
-        userInstance.status = 1L;
+        given(zipcodeRepository.findByZipcode(zipcode.zipcode))
+                .willReturn(zipcode);
 
-        Address address = new Address(userInstance, zipcode, addressDto.address, true);
+        given(userRepository.save(any(User.class)))
+                .willReturn(user);
 
-        // Mocks
-        // Get requests at repositories
-        given(userRepository.findByEmail(newUser.email)).willReturn(null);
-        given(roleRepository.findById(2L)).willReturn(Optional.of(role));
-        given(securityQuestionRepository.findById(newUser.questionId)).willReturn(Optional.of(question));
-        given(zipcodeRepository.existsById(zipcodeDto.zipcode)).willReturn(true);
-        given(zipcodeRepository.findByZipcode(zipcodeDto.zipcode)).willReturn(zipcode);
+        given(addressRepository.save(any(Address.class)))
+                .willReturn(address);
 
-        // Save requests at repositories
-        given(userRepository.save(any(User.class))).willReturn(userInstance);
-        given(addressRepository.save(any(Address.class))).willReturn(address);
+        User response = authService.signUp(request);
 
-        // Mocking password encryption
-        given(passwordEncoder.encode(newUser.password)).willReturn("password");
-        given(passwordEncoder.encode(newUser.securityAnswer)).willReturn("a safe answer");
+        assertEquals(user.id, response.id);
+        assertEquals(user.email, response.email);
+        assertEquals(user.dni, response.dni);
 
-        // Method call
-        User response = authService.signUp(newUser);
-
-        // Assertions
-        assertEquals(userInstance.id, response.id);
-        assertEquals(userInstance.email, response.email);
-        assertEquals(userInstance.dni, response.dni);
-
-        // Verifying method behavior
-        verify(userRepository).findByEmail(newUser.email);
-        verify(passwordEncoder).encode(newUser.password);
-        verify(passwordEncoder).encode(newUser.securityAnswer);
-        verify(roleRepository).findById(2L);
-        verify(securityQuestionRepository).findById(newUser.questionId);
-        verify(zipcodeRepository).existsById(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository).findByZipcode(newUser.address.zipcode.zipcode);
+        verify(zipcodeRepository).findByZipcode(zipcode.zipcode);
         verify(zipcodeRepository, never()).save(any(Zipcode.class));
         verify(userRepository).save(any(User.class));
         verify(addressRepository).save(any(Address.class));
     }
 
     @Test
-    @DisplayName("Test case 3 - Validating an exception when the provided email is alredy registered")
-    public void testCase3() {
-        ZipcodeDto zipcodeDto = new ZipcodeDto();
-        zipcodeDto.zipcode = "1000000001";
-        zipcodeDto.city = "city";
-        zipcodeDto.country = "country";
-        zipcodeDto.district = "district";
-        zipcodeDto.state = "state";
+    @DisplayName("Should throw exception when email already exists")
+    void shouldThrowExceptionWhenEmailAlreadyExists() {
 
-        AddressDto addressDto = new AddressDto();
-        addressDto.id = 1L;
-        addressDto.address = "Street 34 67-90";
-        addressDto.isDefault = true;
-        addressDto.zipcode = zipcodeDto;
+        NewUserRequest request = createNewUserRequest();
 
-        NewUserRequest newUser = new NewUserRequest();
-        newUser.email = "correo@correo.com";
-        newUser.firstName = "name  ";
-        newUser.lastName = "lastname";
-        newUser.address = addressDto;
-        newUser.questionId = 1L;
-        newUser.phone = "3111111110";
-        newUser.dni = "123456";
-        newUser.password = "password";
-        newUser.securityAnswer = "a safe answer";
+        given(userRepository.findByEmail(request.email))
+                .willReturn(createUser(
+                        request,
+                        createRole(),
+                        createSecurityQuestion()));
 
-        Role role = new Role();
-        role.id = 2L;
-        role.name = "user";
+        DuplicatedEmailException exception = assertThrows(
+                DuplicatedEmailException.class,
+                () -> authService.signUp(request));
 
-        SecurityQuestion question = new SecurityQuestion();
-        question.id = 1L;
-        question.content = "What day is today?";
+        assertEquals(
+                "The provided email: '" + request.email + "' is alredy registered.",
+                exception.error);
 
-        User userInstance = new User(role, question, newUser.firstName, newUser.lastName, newUser.email, newUser.phone,
-                newUser.dni, newUser.password, newUser.securityAnswer);
-
-        // Mocking repository values
-        given(userRepository.findByEmail(newUser.email)).willReturn(userInstance);
-        
-        DuplicatedEmailException exception = assertThrows(DuplicatedEmailException.class, () -> {
-                authService.signUp(newUser);
-        });
-
-        assertEquals("The provided email: '" + newUser.email + "' is alredy registered.", exception.error);
-
-        // Verifying method behavior
-        verify(userRepository).findByEmail(newUser.email);
-
-        verify(passwordEncoder, never()).encode(newUser.password);
-        verify(passwordEncoder, never()).encode(newUser.securityAnswer);
-        verify(roleRepository, never()).findById(2L);
-        verify(securityQuestionRepository, never()).findById(newUser.questionId);
-        verify(zipcodeRepository, never()).existsById(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository, never()).findByZipcode(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository, never()).save(any(Zipcode.class));
+        verify(userRepository).findByEmail(request.email);
         verify(userRepository, never()).save(any(User.class));
-        verify(addressRepository, never()).save(any(Address.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                roleRepository,
+                securityQuestionRepository,
+                zipcodeRepository,
+                addressRepository);
     }
 
     @Test
-    @DisplayName("Test case 4 - Validating an exception when the provided security question doesn't exists")
-    public void testCase4() {
-        ZipcodeDto zipcodeDto = new ZipcodeDto();
-        zipcodeDto.zipcode = "1000000001";
-        zipcodeDto.city = "city";
-        zipcodeDto.country = "country";
-        zipcodeDto.district = "district";
-        zipcodeDto.state = "state";
+    @DisplayName("Should throw exception when security question does not exist")
+    void shouldThrowExceptionWhenSecurityQuestionDoesNotExist() {
 
-        AddressDto addressDto = new AddressDto();
-        addressDto.id = 1L;
-        addressDto.address = "Street 34 67-90";
-        addressDto.isDefault = true;
-        addressDto.zipcode = zipcodeDto;
+        NewUserRequest request = createNewUserRequest();
+        Role role = createRole();
 
-        NewUserRequest newUser = new NewUserRequest();
-        newUser.email = "correo@correo.com";
-        newUser.firstName = "name  ";
-        newUser.lastName = "lastname";
-        newUser.address = addressDto;
-        newUser.questionId = 1L;
-        newUser.phone = "3111111110";
-        newUser.dni = "123456";
-        newUser.password = "password";
-        newUser.securityAnswer = "a safe answer";
+        given(userRepository.findByEmail(request.email))
+                .willReturn(null);
 
-        Role role = new Role();
-        role.id = 2L;
-        role.name = "user";
+        given(roleRepository.findById(role.id))
+                .willReturn(Optional.of(role));
 
-        SecurityQuestion question = new SecurityQuestion();
-        question.id = 1L;
-        question.content = "What day is today?";
+        given(passwordEncoder.encode(request.password))
+                .willReturn("password");
 
-        // Mocking repository values
-        given(userRepository.findByEmail(newUser.email)).willReturn(null);
-        given(securityQuestionRepository.findById(newUser.questionId)).willReturn(Optional.ofNullable(null));
-        given(roleRepository.findById(2L)).willReturn(Optional.of(role));
-        
-        InvalidIdException exception = assertThrows(InvalidIdException.class, () -> {
-                authService.signUp(newUser);
-        });
+        given(passwordEncoder.encode(request.securityAnswer))
+                .willReturn("a safe answer");
 
-        assertEquals("The provided ID '1' at field 'questionId' doesn't exists.", exception.error);
+        given(securityQuestionRepository.findById(request.questionId))
+                .willReturn(Optional.empty());
 
-        // Verifying method behavior
-        verify(userRepository).findByEmail(newUser.email);
+        InvalidIdException exception = assertThrows(
+                InvalidIdException.class,
+                () -> authService.signUp(request));
 
-        verify(passwordEncoder).encode(newUser.password);
-        verify(passwordEncoder).encode(newUser.securityAnswer);
-        verify(roleRepository).findById(2L);
-        verify(securityQuestionRepository).findById(newUser.questionId);
+        assertEquals(
+                "The provided ID '1' at field 'questionId' doesn't exists.",
+                exception.error);
 
-        verify(zipcodeRepository, never()).existsById(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository, never()).findByZipcode(newUser.address.zipcode.zipcode);
-        verify(zipcodeRepository, never()).save(any(Zipcode.class));
+        verify(userRepository).findByEmail(request.email);
+        verify(roleRepository).findById(role.id);
+        verify(passwordEncoder).encode(request.password);
+        verify(passwordEncoder).encode(request.securityAnswer);
+        verify(securityQuestionRepository).findById(request.questionId);
+
         verify(userRepository, never()).save(any(User.class));
-        verify(addressRepository, never()).save(any(Address.class));
+
+        verifyNoInteractions(zipcodeRepository, addressRepository);
     }
 }
