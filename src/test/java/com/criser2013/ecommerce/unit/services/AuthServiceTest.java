@@ -1,6 +1,7 @@
 package com.criser2013.ecommerce.unit.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Optional;
 
@@ -20,6 +21,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import com.criser2013.ecommerce.dtos.common.AddressDto;
 import com.criser2013.ecommerce.dtos.common.ZipcodeDto;
 import com.criser2013.ecommerce.dtos.requests.NewUserRequest;
+import com.criser2013.ecommerce.exceptions.classes.DuplicatedEmailException;
+import com.criser2013.ecommerce.exceptions.classes.InvalidIdException;
 import com.criser2013.ecommerce.models.Address;
 import com.criser2013.ecommerce.models.Role;
 import com.criser2013.ecommerce.models.SecurityQuestion;
@@ -217,5 +220,127 @@ public class AuthServiceTest {
         verify(zipcodeRepository, never()).save(any(Zipcode.class));
         verify(userRepository).save(any(User.class));
         verify(addressRepository).save(any(Address.class));
+    }
+
+    @Test
+    @DisplayName("Test case 3 - Validating an exception when the provided email is alredy registered")
+    public void testCase3() {
+        ZipcodeDto zipcodeDto = new ZipcodeDto();
+        zipcodeDto.zipcode = "1000000001";
+        zipcodeDto.city = "city";
+        zipcodeDto.country = "country";
+        zipcodeDto.district = "district";
+        zipcodeDto.state = "state";
+
+        AddressDto addressDto = new AddressDto();
+        addressDto.id = 1L;
+        addressDto.address = "Street 34 67-90";
+        addressDto.isDefault = true;
+        addressDto.zipcode = zipcodeDto;
+
+        NewUserRequest newUser = new NewUserRequest();
+        newUser.email = "correo@correo.com";
+        newUser.firstName = "name  ";
+        newUser.lastName = "lastname";
+        newUser.address = addressDto;
+        newUser.questionId = 1L;
+        newUser.phone = "3111111110";
+        newUser.dni = "123456";
+        newUser.password = "password";
+        newUser.securityAnswer = "a safe answer";
+
+        Role role = new Role();
+        role.id = 2L;
+        role.name = "user";
+
+        SecurityQuestion question = new SecurityQuestion();
+        question.id = 1L;
+        question.content = "What day is today?";
+
+        User userInstance = new User(role, question, newUser.firstName, newUser.lastName, newUser.email, newUser.phone,
+                newUser.dni, newUser.password, newUser.securityAnswer);
+
+        // Mocking repository values
+        given(userRepository.findByEmail(newUser.email)).willReturn(userInstance);
+        
+        DuplicatedEmailException exception = assertThrows(DuplicatedEmailException.class, () -> {
+                authService.signUp(newUser);
+        });
+
+        assertEquals("The provided email: '" + newUser.email + "' is alredy registered.", exception.error);
+
+        // Verifying method behavior
+        verify(userRepository).findByEmail(newUser.email);
+
+        verify(passwordEncoder, never()).encode(newUser.password);
+        verify(passwordEncoder, never()).encode(newUser.securityAnswer);
+        verify(roleRepository, never()).findById(2L);
+        verify(securityQuestionRepository, never()).findById(newUser.questionId);
+        verify(zipcodeRepository, never()).existsById(newUser.address.zipcode.zipcode);
+        verify(zipcodeRepository, never()).findByZipcode(newUser.address.zipcode.zipcode);
+        verify(zipcodeRepository, never()).save(any(Zipcode.class));
+        verify(userRepository, never()).save(any(User.class));
+        verify(addressRepository, never()).save(any(Address.class));
+    }
+
+    @Test
+    @DisplayName("Test case 4 - Validating an exception when the provided security question doesn't exists")
+    public void testCase4() {
+        ZipcodeDto zipcodeDto = new ZipcodeDto();
+        zipcodeDto.zipcode = "1000000001";
+        zipcodeDto.city = "city";
+        zipcodeDto.country = "country";
+        zipcodeDto.district = "district";
+        zipcodeDto.state = "state";
+
+        AddressDto addressDto = new AddressDto();
+        addressDto.id = 1L;
+        addressDto.address = "Street 34 67-90";
+        addressDto.isDefault = true;
+        addressDto.zipcode = zipcodeDto;
+
+        NewUserRequest newUser = new NewUserRequest();
+        newUser.email = "correo@correo.com";
+        newUser.firstName = "name  ";
+        newUser.lastName = "lastname";
+        newUser.address = addressDto;
+        newUser.questionId = 1L;
+        newUser.phone = "3111111110";
+        newUser.dni = "123456";
+        newUser.password = "password";
+        newUser.securityAnswer = "a safe answer";
+
+        Role role = new Role();
+        role.id = 2L;
+        role.name = "user";
+
+        SecurityQuestion question = new SecurityQuestion();
+        question.id = 1L;
+        question.content = "What day is today?";
+
+        // Mocking repository values
+        given(userRepository.findByEmail(newUser.email)).willReturn(null);
+        given(securityQuestionRepository.findById(newUser.questionId)).willReturn(Optional.ofNullable(null));
+        given(roleRepository.findById(2L)).willReturn(Optional.of(role));
+        
+        InvalidIdException exception = assertThrows(InvalidIdException.class, () -> {
+                authService.signUp(newUser);
+        });
+
+        assertEquals("The provided ID '1' at field 'questionId' doesn't exists.", exception.error);
+
+        // Verifying method behavior
+        verify(userRepository).findByEmail(newUser.email);
+
+        verify(passwordEncoder).encode(newUser.password);
+        verify(passwordEncoder).encode(newUser.securityAnswer);
+        verify(roleRepository).findById(2L);
+        verify(securityQuestionRepository).findById(newUser.questionId);
+
+        verify(zipcodeRepository, never()).existsById(newUser.address.zipcode.zipcode);
+        verify(zipcodeRepository, never()).findByZipcode(newUser.address.zipcode.zipcode);
+        verify(zipcodeRepository, never()).save(any(Zipcode.class));
+        verify(userRepository, never()).save(any(User.class));
+        verify(addressRepository, never()).save(any(Address.class));
     }
 }
