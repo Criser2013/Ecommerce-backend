@@ -9,19 +9,19 @@ public class ZipcodeDto {
     @Pattern (regexp="^[0-9]{9}$")
     public String zipcode;
 
-    @Pattern(regexp = "^[A-Za-z ñÑáéíóúÁÉÍÓÚ]$")
+    @Pattern(regexp = "^[A-Za-z\sñÑáéíóúÁÉÍÓÚ]+$")
     @Size (min=3, max= 100)
     public String city;
 
-    @Pattern(regexp = "^[A-Za-z ñÑáéíóúÁÉÍÓÚ]$")
+    @Pattern(regexp = "^[A-Za-z\sñÑáéíóúÁÉÍÓÚ]+$")
     @Size (min=4, max= 50)
     public String country;
 
-    @Pattern(regexp = "^[A-Za-z ñÑáéíóúÁÉÍÓÚ]$")
+    @Pattern(regexp = "^[A-Za-z\sñÑáéíóúÁÉÍÓÚ]+$")
     @Size (min=3, max= 50)
     public String district;
 
-    @Pattern(regexp = "^[A-Za-z ñÑáéíóúÁÉÍÓÚ]$")
+    @Pattern(regexp = "^[A-Za-z\sñÑáéíóúÁÉÍÓÚ]+$")
     @Size (min=3, max= 100)
     public String state;
 }
